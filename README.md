@@ -199,10 +199,8 @@ python -m pytest tests/ -q
 ```
 
 Tests that need ObsPy/SeisBench skip automatically when those optional
-dependencies are not installed. Pull requests run the same lightweight
-suite in CI (`.github/workflows/ci.yml`); the scheduled data workflow
-installs the full requirements and runs the suite before committing
-updated data.
+dependencies are not installed. The scheduled data workflow installs the
+full requirements and runs the suite before committing updated data.
 
 ## Contributing
 
