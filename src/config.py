@@ -145,6 +145,17 @@ class Config:
     # Data paths
     DATA_DIR = "data"
     EVENTS_PARQUET = "data/events.parquet"
+    # Scheduled updates publish the event dataset to a dedicated `data`
+    # branch so data commits do not bury code history on `main` or leave
+    # pull-request branches hundreds of commits behind. The dashboard
+    # fetches the dataset from that branch and falls back to the copy
+    # bundled on `main` (see load_freshest_events). Set the
+    # SEISMIC_CANARY_EVENTS_URL environment variable to override, or to an
+    # empty string to disable remote loading entirely.
+    EVENTS_DATA_URL = (
+        "https://raw.githubusercontent.com/bolverk/seismic-canary/"
+        "data/data/events.parquet"
+    )
     ALERTS_PARQUET = "data/alerts.parquet"
     STATIONS_CACHE = "data/stations_cache.json"
     TIMELINES_DIR = "data/timelines"

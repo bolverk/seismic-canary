@@ -3,6 +3,8 @@
 Defines the stable event data model and provides read/write
 operations for Parquet-based storage.
 """
+import io
+import logging
 import math
 import os
 from datetime import datetime, timezone
@@ -11,9 +13,12 @@ from typing import Optional, List, Dict, Any
 
 import pandas as pd
 import pyarrow as pa
+import requests
 import pyarrow.parquet as pq
 
 from src.config import Config
+
+logger = logging.getLogger(__name__)
 
 
 # Canonical column order and types for the events schema
@@ -83,19 +88,87 @@ def load_events(path: str) -> pd.DataFrame:
     if not os.path.exists(path):
         return get_empty_events_df()
     
-    df = pd.read_parquet(path)
-    
-    # Schema evolution: add any missing columns as null
+    return _normalize_events_df(pd.read_parquet(path))
+
+
+def _normalize_events_df(df: pd.DataFrame) -> pd.DataFrame:
+    """Apply schema evolution and timezone normalization to a loaded frame."""
     for col in EVENT_SCHEMA_COLUMNS:
         if col not in df.columns:
             df[col] = None
-    
-    # Ensure datetime columns are timezone-aware
     for col in ["origin_time", "first_seen", "last_updated"]:
-        if col in df.columns and df[col].dtype != "datetime64[ns, UTC]":
-            df[col] = pd.to_datetime(df[col], utc=True)
-    
+        if col in df.columns:
+            df[col] = pd.to_datetime(df[col], utc=True).astype("datetime64[ns, UTC]")
     return df[EVENT_SCHEMA_COLUMNS]
+
+
+def load_events_from_url(url: str, timeout: float = 15.0) -> pd.DataFrame:
+    """Load events from a Parquet file hosted at `url`.
+
+    Raises on network/HTTP/parse errors; callers that want a fallback
+    should use load_freshest_events instead.
+    """
+    response = requests.get(url, timeout=timeout)
+    response.raise_for_status()
+    return _normalize_events_df(pd.read_parquet(io.BytesIO(response.content)))
+
+
+def _freshness(df: pd.DataFrame):
+    """Latest update timestamp in a dataset, for comparing copies.
+
+    Returns None for an empty dataset or one without usable timestamps.
+    """
+    if df.empty:
+        return None
+    for col in ["last_updated", "origin_time"]:
+        if col in df.columns:
+            values = pd.to_datetime(df[col], utc=True, errors="coerce")
+            latest = values.max()
+            if pd.notna(latest):
+                return latest
+    return None
+
+
+def load_freshest_events(
+    local_path: str = None,
+    url: str = None,
+    timeout: float = 15.0,
+) -> pd.DataFrame:
+    """Load the freshest available copy of the event dataset.
+
+    The scheduled workflow publishes updates to a dedicated `data` branch;
+    the copy bundled with the code on `main` is a fallback snapshot. Both
+    are considered and the one with the latest `last_updated` wins, which
+    keeps the dashboard correct during the migration (before the workflow
+    switches branches, the bundled copy is fresher; afterwards, the data
+    branch is) and if either source is unavailable.
+
+    The remote URL defaults to Config.EVENTS_DATA_URL and can be overridden
+    with the SEISMIC_CANARY_EVENTS_URL environment variable; setting it to
+    an empty string disables remote loading.
+    """
+    if local_path is None:
+        local_path = Config.EVENTS_PARQUET
+    if url is None:
+        url = os.environ.get("SEISMIC_CANARY_EVENTS_URL", Config.EVENTS_DATA_URL)
+
+    local = load_events(local_path)
+    if not url:
+        return local
+
+    try:
+        remote = load_events_from_url(url, timeout=timeout)
+    except Exception as e:  # network, HTTP, or parse failure: use local copy
+        logger.warning("Could not load events from %s (%s); using local copy", url, e)
+        return local
+
+    local_freshness = _freshness(local)
+    remote_freshness = _freshness(remote)
+    if remote_freshness is not None and (
+        local_freshness is None or remote_freshness >= local_freshness
+    ):
+        return remote
+    return local
 
 
 def save_events(df: pd.DataFrame, path: str) -> None:

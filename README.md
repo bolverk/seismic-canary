@@ -47,6 +47,7 @@ This system:
          └───────────┬───────────┘
                      │
          ┌───────────┴───────────┐
+         │  `data` branch:       │
          │  data/events.parquet  │
          └───────────┬───────────┘
                      │
@@ -100,7 +101,9 @@ python scripts/update_events.py --days 30
 4. Select repository and `app.py` as entrypoint
 5. Deploy
 
-The GitHub Actions workflow will automatically update `data/events.parquet` every 30 minutes.
+The GitHub Actions workflow updates the event dataset every 30 minutes and
+publishes it to a dedicated `data` branch (see below). The dashboard fetches
+the dataset from that branch, falling back to the snapshot bundled on `main`.
 
 ## Project Structure
 
@@ -132,11 +135,26 @@ The GitHub Actions workflow will automatically update `data/events.parquet` ever
 │   ├── validate_model.py         # Model performance validation
 │   └── reproduce_event.py        # Assessment reproducibility tool
 ├── data/
-│   └── events.parquet            # Event database (auto-updated)
+│   └── events.parquet            # Bundled snapshot / fallback dataset
 ├── tests/                         # Comprehensive test suite
 └── .github/workflows/
     └── update-data.yml           # Scheduled ingestion (every 30 min)
 ```
+
+## Data Branch
+
+Scheduled updates publish `data/events.parquet` to a dedicated orphan `data`
+branch rather than committing to `main` every 30 minutes. This keeps code
+history readable and stops pull-request branches falling hundreds of data
+commits behind. The dashboard loads whichever copy is fresher — the `data`
+branch or the snapshot bundled on `main` — so it stays correct during the
+migration and if the remote copy is unavailable. Set
+`SEISMIC_CANARY_EVENTS_URL` to override the dataset URL, or to an empty
+string to use only the bundled snapshot.
+
+The snapshot on `main` is a fallback and seed; it is no longer updated by
+the workflow once the `data` branch exists. It can be removed in a later
+cleanup once the data branch has soaked.
 
 ## Data Sources
 
