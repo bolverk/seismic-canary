@@ -29,7 +29,7 @@ class Config:
     
     # Project metadata
     PROJECT_NAME = "Seismic Canary"
-    VERSION = "0.1.0"
+    VERSION = "0.2.0"
     PROCESSING_VERSION = "0.1.0"
     MODEL_VERSION = "baseline-001"
     
@@ -117,6 +117,26 @@ class Config:
         ("Beaufort Castle", 33.36, 35.53),
     )
     KNOWN_EXPLOSION_RADIUS_KM = 20.0
+
+    # Monitored sites of interest (nuclear / military facilities), shown on
+    # the dashboard map. Centralized here so the dashboard and any future
+    # tooling reference the same set of coordinates. Note this is a display
+    # watchlist, distinct from KNOWN_EXPLOSION_SITES above: proximity to one
+    # of these sites is not currently a model input.
+    SITES_OF_INTEREST = [
+        {"name": "Natanz", "lat": 33.717, "lon": 51.717,
+         "desc": "Uranium enrichment facility (underground)"},
+        {"name": "Fordow", "lat": 34.885, "lon": 50.996,
+         "desc": "Underground uranium enrichment plant, near Qom"},
+        {"name": "Parchin", "lat": 35.520, "lon": 51.780,
+         "desc": "Military complex, suspected weapons-related experiments"},
+        {"name": "Semnan", "lat": 35.235, "lon": 53.921,
+         "desc": "Space/missile center; Project Midan test area nearby"},
+        {"name": "Lut Desert (Nayband area)", "lat": 33.5, "lon": 57.5,
+         "desc": "Remote desert; identified as potential test site in IAEA archive"},
+        {"name": "Project Midan (SE of Semnan)", "lat": 34.8, "lon": 54.5,
+         "desc": "Underground nuclear test site development (per IAEA archive)"},
+    ]
     
     # Alert generation criteria
     ALERT_MIN_STATION_COUNT = 3

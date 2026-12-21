@@ -400,3 +400,29 @@ class TestKnownExplosionSites:
     def test_deep_event_far_from_sites_stays_ordinary(self, model):
         event = {"depth_km": 30.0, "latitude": self.IRAN[0], "longitude": self.IRAN[1]}
         assert model.assess(event).alert_level == 0
+
+
+class TestSourceMechanismMagnitudeTypeCase:
+    """Catalog magType casing must not change the assessment.
+
+    Regression tests salvaged from PR #1: previously only the moment-tensor
+    branch lower-cased the magnitude type, so an upper-case body-wave type
+    such as "ML" fell through to "no source mechanism information" even for
+    a catalog-classified earthquake.
+    """
+
+    @pytest.mark.parametrize("mag_type", ["mb", "MB", "ml", "ML", "md", "MD", "mlg", "MLg"])
+    def test_body_wave_types_case_insensitive(self, model, mag_type):
+        contrib = model._assess_source_mechanism(mag_type, "earthquake")
+        assert contrib.confidence > 0
+        assert contrib.contribution_earthquake > contrib.contribution_explosion
+
+    @pytest.mark.parametrize("mag_type", ["mw", "Mw", "MWW", "mwr"])
+    def test_moment_tensor_types_case_insensitive(self, model, mag_type):
+        contrib = model._assess_source_mechanism(mag_type, "earthquake")
+        assert contrib.confidence > 0
+        assert contrib.contribution_earthquake > contrib.contribution_explosion
+
+    def test_unknown_magnitude_type_has_no_information(self, model):
+        contrib = model._assess_source_mechanism("unknown", "earthquake")
+        assert contrib.confidence == 0.0
