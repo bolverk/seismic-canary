@@ -10,7 +10,7 @@ from streamlit_folium import st_folium
 from datetime import datetime, timezone, timedelta
 
 from src.config import Config
-from src.processing.events import load_events
+from src.processing.events import load_freshest_events
 
 # Page configuration
 st.set_page_config(
@@ -21,9 +21,14 @@ st.set_page_config(
 )
 
 
+@st.cache_data(ttl=1800, show_spinner=False)
 def load_data() -> pd.DataFrame:
-    """Load event data from Parquet storage."""
-    return load_events(Config.EVENTS_PARQUET)
+    """Load event data, preferring the freshest published copy.
+
+    Scheduled updates publish to the `data` branch; the copy bundled on
+    `main` is a fallback. Cached for 30 minutes to match the update cadence.
+    """
+    return load_freshest_events()
 
 
 def filter_events(
