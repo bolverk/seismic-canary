@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    # Scheduled data updates commit to main frequently; they already run
+    # the full test suite in update-data.yml, so don't re-run CI for them.
+    paths-ignore:
+      - "data/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      # Lightweight test dependencies only: the suite is designed to run
+      # offline, and tests needing ObsPy/SeisBench skip when those heavy
+      # optional dependencies are absent. The scheduled data workflow
+      # installs the full requirements and runs the same suite there.
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest pandas numpy pyarrow requests
+
+      - name: Run tests
+        run: python -m pytest tests/ -q
