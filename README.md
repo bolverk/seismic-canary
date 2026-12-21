@@ -189,6 +189,21 @@ The architecture supports adding:
 - Radionuclide observations (when publicly available)
 - Bayesian evidence fusion across modalities
 
+## Testing
+
+The test suite runs offline with mocked providers:
+
+```bash
+pip install pytest pandas numpy pyarrow requests
+python -m pytest tests/ -q
+```
+
+Tests that need ObsPy/SeisBench skip automatically when those optional
+dependencies are not installed. Pull requests run the same lightweight
+suite in CI (`.github/workflows/ci.yml`); the scheduled data workflow
+installs the full requirements and runs the suite before committing
+updated data.
+
 ## Contributing
 
 Contributions welcome. Key principles:

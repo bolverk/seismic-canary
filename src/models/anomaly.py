@@ -455,11 +455,15 @@ class RuleBasedModel(AnomalyModel):
         """
         # Magnitude types that imply a moment tensor was solved
         moment_tensor_types = {"mwr", "mww", "mwb", "mwc", "mw"}
+        # Body/local magnitude types without a tensor solution
+        body_wave_types = {"mb", "ml", "md", "mlg"}
 
-        has_moment_tensor = (
-            magnitude_type is not None
-            and magnitude_type.lower() in moment_tensor_types
-        )
+        # Normalize once: catalog magType is not guaranteed to be lower-case
+        # (e.g. EMSC/USGS may report "ML"), and every branch below must see
+        # the same normalized value.
+        mag_lower = magnitude_type.lower() if magnitude_type else None
+
+        has_moment_tensor = mag_lower is not None and mag_lower in moment_tensor_types
 
         # Event type from catalog review
         is_classified_earthquake = (
@@ -481,7 +485,7 @@ class RuleBasedModel(AnomalyModel):
             ex_score = 0.9
             confidence = 0.9
             explanation = f"Catalog classification: {event_type}"
-        elif is_classified_earthquake and magnitude_type in ("mb", "ml", "md"):
+        elif is_classified_earthquake and mag_lower in body_wave_types:
             # Body-wave or local magnitude without tensor — mild earthquake indicator
             eq_score = 0.6
             ex_score = 0.4
